@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import sys
+import uuid
 from pathlib import Path
 
 from PIL import Image
@@ -327,6 +328,8 @@ class LogoEditor(QMainWindow):
                       QGraphicsItem.GraphicsItemFlag.ItemIsMovable |
                       QGraphicsItem.GraphicsItemFlag.ItemIsFocusable)
         item.setData(0, name); item.setData(1, False)
+        if not item.data(2):
+            item.setData(2, str(uuid.uuid4()))
         item.setZValue(self._next_z())
         return item
 
@@ -359,7 +362,8 @@ class LogoEditor(QMainWindow):
             common = {"x": item.x(), "y": item.y(), "z": item.zValue(),
                       "rotation": item.rotation(), "sx": item.scale(),
                       "opacity": item.opacity(), "visible": item.isVisible(),
-                      "name": str(item.data(0) or "Layer"), "locked": bool(item.data(1))}
+                      "name": str(item.data(0) or "Layer"), "locked": bool(item.data(1)),
+                      "id": str(item.data(2) or "")}
             if isinstance(item, QGraphicsTextItem):
                 common.update(type="text", text=item.toPlainText(),
                               color=color_hex(item.defaultTextColor()), font=item.font().toString())
@@ -385,6 +389,8 @@ class LogoEditor(QMainWindow):
         return data
 
     def restore_snapshot(self, data):
+        selected_ids = {str(item.data(2)) for item in self.scene.selectedItems()
+                        if item.data(2)}
         self._restoring = True
         self.scene.clear()
         for d in data:
@@ -418,6 +424,9 @@ class LogoEditor(QMainWindow):
             self._make_editable(item, d.get("name", kind.title()))
             item.setZValue(float(d["z"]))
             item.setData(1, bool(d.get("locked", False)))
+            item.setData(2, d.get("id") or str(uuid.uuid4()))
+            if str(item.data(2)) in selected_ids:
+                item.setSelected(True)
             if d.get("locked"):
                 item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
                 item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
@@ -432,9 +441,9 @@ class LogoEditor(QMainWindow):
         before = self.snapshot()
         self.scene.addItem(item)
         self._make_editable(item, name)
+        item.setSelected(True)
         self.refresh_layers()
         self._push_snapshot(before, label)
-        item.setSelected(True)
 
     def add_text(self):
         value, ok = QInputDialog.getText(self, "Add text", "Text:")
