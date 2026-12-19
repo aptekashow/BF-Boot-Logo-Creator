@@ -35,8 +35,8 @@ def color_hex(color: QColor) -> str:
 
 def pen_data(pen: QPen) -> dict:
     return {"color": color_hex(pen.color()), "width": pen.widthF(),
-            "style": int(pen.style()), "cap": int(pen.capStyle()),
-            "join": int(pen.joinStyle())}
+            "style": pen.style().value, "cap": pen.capStyle().value,
+            "join": pen.joinStyle().value}
 
 
 def make_pen(data: dict) -> QPen:
@@ -48,7 +48,7 @@ def make_pen(data: dict) -> QPen:
 
 
 def brush_data(brush: QBrush) -> dict:
-    return {"color": color_hex(brush.color()), "style": int(brush.style())}
+    return {"color": color_hex(brush.color()), "style": brush.style().value}
 
 
 def make_brush(data: dict) -> QBrush:
@@ -319,6 +319,7 @@ class LogoEditor(QMainWindow):
         item = self.scene.addText("YOUR LOGO")
         item.setDefaultTextColor(WHITE); item.setFont(QFont("Arial", 16, QFont.Weight.Bold))
         item.setPos(88, 24); self._make_editable(item, "Text")
+        item.setSelected(True)
         self.refresh_layers()
 
     def _make_editable(self, item, name):
@@ -425,7 +426,11 @@ class LogoEditor(QMainWindow):
         self.selection_changed()
 
     def _add(self, item, name, label):
+        # Shape/image constructors add directly to the scene; temporarily detach
+        # the new item so the undo baseline represents the actual previous state.
+        self.scene.removeItem(item)
         before = self.snapshot()
+        self.scene.addItem(item)
         self._make_editable(item, name)
         self.refresh_layers()
         self._push_snapshot(before, label)
