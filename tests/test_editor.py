@@ -18,7 +18,9 @@ class EditorTests(unittest.TestCase):
         self.window = LogoEditor()
 
     def tearDown(self):
-        self.window.close()
+        # Keep the shared QApplication alive between test cases; closing the last
+        # top-level Qt window can trigger platform-specific quit/teardown behavior.
+        self.window.hide()
 
     def test_canvas_and_initial_layer(self):
         self.assertEqual((W, H), (288, 72))
