@@ -1,0 +1,9 @@
+[project]
+name = "bf-boot-logo-creator"
+version = "0.1.0"
+description = "Desktop editor for Betaflight analog OSD boot logos"
+requires-python = ">=3.10"
+dependencies = ["PySide6>=6.7,<7", "Pillow>=10.3,<13"]
+
+[tool.ruff]
+line-length = 100
