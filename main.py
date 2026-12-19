@@ -329,7 +329,7 @@ class LogoEditor(QMainWindow):
     def _add_starter_hint(self):
         item = self.scene.addText("ВАШ ЛОГОТИП")
         item.setDefaultTextColor(WHITE); item.setFont(QFont("Arial", 16, QFont.Weight.Bold))
-        item.setPos(88, 24); self._make_editable(item, "Текст")
+        item.setPos(88, 24); self._make_editable(item, "Text")
         item.setSelected(True)
         self.refresh_layers()
 
@@ -460,7 +460,7 @@ class LogoEditor(QMainWindow):
         if not ok or not value: return
         item = self.scene.addText(value)
         item.setDefaultTextColor(WHITE); item.setFont(QFont("Arial", 12, QFont.Weight.Bold))
-        item.setPos(10, 10); self._add(item, "Текст", "Добавить текст")
+        item.setPos(10, 10); self._add(item, "Text", "Добавить текст")
 
     def add_image(self):
         path, _ = QFileDialog.getOpenFileName(self, "Импорт изображения", "",
@@ -476,15 +476,15 @@ class LogoEditor(QMainWindow):
 
     def add_rectangle(self):
         item = self.scene.addRect(QRectF(0, 0, 80, 36), QPen(WHITE, 1), QBrush(Qt.BrushStyle.NoBrush))
-        item.setPos(10, 10); self._add(item, "Прямоугольник", "Add rectangle")
+        item.setPos(10, 10); self._add(item, "Rectangle", "Добавить прямоугольник")
 
     def add_ellipse(self):
         item = self.scene.addEllipse(QRectF(0, 0, 48, 32), QPen(WHITE, 1), QBrush(Qt.BrushStyle.NoBrush))
-        item.setPos(10, 10); self._add(item, "Эллипс", "Add ellipse")
+        item.setPos(10, 10); self._add(item, "Ellipse", "Добавить эллипс")
 
     def add_line(self):
         item = self.scene.addLine(0, 0, 80, 0, QPen(WHITE, 1))
-        item.setPos(10, 10); self._add(item, "Линия", "Add line")
+        item.setPos(10, 10); self._add(item, "Line", "Добавить линию")
 
     def duplicate(self):
         source = self._selected()
@@ -496,12 +496,14 @@ class LogoEditor(QMainWindow):
         clone_data = dict(clone_data); clone_data["x"] += 5; clone_data["y"] += 5
         clone_data["name"] = str(clone_data["name"]) + " copy"
         self.restore_snapshot(before + [clone_data])
-        self._push_snapshot(before, "Duplicate object")
+        self._push_snapshot(before, "Дублировать объект")
 
     def refresh_layers(self):
         self.layers.blockSignals(True); self.layers.clear()
         for item in sorted(self.scene.items(), key=lambda obj: obj.zValue(), reverse=True):
-            entry = QListWidgetItem(("🔒 " if item.data(1) else "") + str(item.data(0) or "Слой"))
+            name = str(item.data(0) or "Layer")
+            translated = {"Text": "Текст", "Rectangle": "Прямоугольник", "Ellipse": "Эллипс", "Line": "Линия", "Layer": "Слой"}
+            entry = QListWidgetItem(("🔒 " if item.data(1) else "") + translated.get(name, name))
             entry.setData(Qt.ItemDataRole.UserRole, item)
             entry.setFlags(entry.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             entry.setCheckState(Qt.CheckState.Checked if item.isVisible() else Qt.CheckState.Unchecked)
