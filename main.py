@@ -10,13 +10,13 @@ from PIL import Image
 from PySide6.QtCore import Qt, QRectF, QByteArray, QBuffer, QIODevice, Signal
 from PySide6.QtGui import (
     QAction, QColor, QBrush, QPen, QPixmap, QImage, QPainter, QFont,
-    QОтменитьCommand, QОтменитьStack
+    QUndoCommand, QUndoStack
 )
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QGraphicsView, QGraphicsScene,
-    QGraphicsPixmapItem, QGraphicsТекстItem, QGraphicsRectItem,
-    QGraphicsЭллипсItem, QGraphicsЛинияItem, QGraphicsItem,
-    QФайлDialog, QMessageBox, QDockWidget, QListWidget, QListWidgetItem,
+    QGraphicsPixmapItem, QGraphicsTextItem, QGraphicsRectItem,
+    QGraphicsEllipseItem, QGraphicsLineItem, QGraphicsItem,
+    QFileDialog, QMessageBox, QDockWidget, QListWidget, QListWidgetItem,
     QToolBar, QInputDialog, QColorDialog, QSpinBox, QDoubleSpinBox, QLabel,
     QVBoxLayout, QHBoxLayout, QPushButton, QComboBox, QFormLayout, QDialog,
     QDialogButtonBox, QCheckBox, QFontDialog, QSlider, QGroupBox
@@ -42,7 +42,7 @@ def pen_data(pen: QPen) -> dict:
 
 def make_pen(data: dict) -> QPen:
     p = QPen(QColor(data.get("color", "#ffffffff")), float(data.get("width", 1)))
-    p.setStyle(Qt.PenStyle(data.get("style", Qt.PenStyle.SolidЛиния.value)))
+    p.setStyle(Qt.PenStyle(data.get("style", Qt.PenStyle.SolidLine.value)))
     p.setCapStyle(Qt.PenCapStyle(data.get("cap", Qt.PenCapStyle.SquareCap.value)))
     p.setJoinStyle(Qt.PenJoinStyle(data.get("join", Qt.PenJoinStyle.BevelJoin.value)))
     return p
@@ -69,7 +69,7 @@ class LogoView(QGraphicsView):
     interaction_finished = Signal()
 
     def drawForeground(self, painter, rect):
-        # Visible frame boundary in the editor only; it is not part of the exported logo.
+        # Editor-only frame; excluded from the exported image.
         painter.save()
         pen = QPen(QColor(245, 245, 245, 220), 0)
         pen.setCosmetic(True)
@@ -107,7 +107,7 @@ class LogoView(QGraphicsView):
             self.interaction_finished.emit()
 
 
-class SnapshotCommand(QОтменитьCommand):
+class SnapshotCommand(QUndoCommand):
     def __init__(self, window, before, after, label):
         super().__init__(label)
         self.window, self.before, self.after = window, before, after
@@ -198,7 +198,7 @@ class ExportDialog(QDialog):
         return result
 
     def update_preview(self, *_):
-        self.threshold_label.setТекст(f"Порог: {self.threshold.value()}")
+        self.threshold_label.setText(f"Порог: {self.threshold.value()}")
         preview = self.converted().resize((864, 216), Image.Resampling.NEAREST)
         raw = preview.tobytes("raw", "RGB")
         image = QImage(raw, 864, 216, 864 * 3, QImage.Format.Format_RGB888).copy()
@@ -206,14 +206,14 @@ class ExportDialog(QDialog):
         self.preview.setPixmap(QPixmap.fromImage(image))
 
 
-class LogoПравкаor(QMainWindow):
+class LogoEditor(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Создатель загрузочного логотипа BF")
         self.resize(1420, 850)
         self.scene = LogoScene()
         self.view = LogoView(self.scene)
-        self.undo_stack = QОтменитьStack(self)
+        self.undo_stack = QUndoStack(self)
         self._restoring = False
         self._interaction_before = None
         self._property_before = None
@@ -223,7 +223,7 @@ class LogoПравкаor(QMainWindow):
         self.view.interaction_finished.connect(self.end_interaction)
         self.scene.selectionChanged.connect(self.selection_changed)
         self._add_starter_hint()
-        self.undo_stack.setОтменитьLimit(150)
+        self.undo_stack.setUndoLimit(150)
 
     def _build_ui(self):
         self.setCentralWidget(self.view)
@@ -260,7 +260,7 @@ class LogoПравкаor(QMainWindow):
         self.lock_button = QPushButton("Заблокировать / разблокировать")
         self.lock_button.clicked.connect(self.toggle_lock)
         layout.addWidget(self.lock_button)
-        dock.setWidget(panel); dock.setMinimumШирина(220)
+        dock.setWidget(panel); dock.setMinimumWidth(220)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
 
     def _build_properties_dock(self):
@@ -282,7 +282,7 @@ class LogoПравкаor(QMainWindow):
         root.addLayout(form)
         self.fill_button = QPushButton("Цвет заливки")
         self.stroke_button = QPushButton("Цвет контура")
-        self.text_color_button = QPushButton("Текст color")
+        self.text_color_button = QPushButton("Цвет текста")
         self.font_button = QPushButton("Шрифт…")
         self.edit_text_button = QPushButton("Изменить текст…")
         for b, fn in [(self.fill_button, self.choose_fill), (self.stroke_button, self.choose_stroke),
@@ -295,7 +295,7 @@ class LogoПравкаor(QMainWindow):
         self.apply_button.clicked.connect(self.apply_properties)
         root.addWidget(self.apply_button)
         root.addStretch(1)
-        dock.setWidget(panel); dock.setMinimumШирина(240)
+        dock.setWidget(panel); dock.setMinimumWidth(240)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
         self._property_widgets = [self.x_spin, self.y_spin, self.scale_spin, self.rotation_spin,
                                   self.opacity_spin, self.width_spin, self.height_spin,
@@ -327,8 +327,8 @@ class LogoПравкаor(QMainWindow):
             action.triggered.connect(callback); edit_menu.addAction(action)
 
     def _add_starter_hint(self):
-        item = self.scene.addТекст("ВАШ ЛОГОТИП")
-        item.setDefaultТекстColor(WHITE); item.setFont(QFont("Arial", 16, QFont.Weight.Bold))
+        item = self.scene.addText("ВАШ ЛОГОТИП")
+        item.setDefaultTextColor(WHITE); item.setFont(QFont("Arial", 16, QFont.Weight.Bold))
         item.setPos(88, 24); self._make_editable(item, "Текст")
         item.setSelected(True)
         self.refresh_layers()
@@ -374,9 +374,9 @@ class LogoПравкаor(QMainWindow):
                       "opacity": item.opacity(), "visible": item.isVisible(),
                       "name": str(item.data(0) or "Слой"), "locked": bool(item.data(1)),
                       "id": str(item.data(2) or "")}
-            if isinstance(item, QGraphicsТекстItem):
-                common.update(type="text", text=item.toPlainТекст(),
-                              color=color_hex(item.defaultТекстColor()), font=item.font().toString())
+            if isinstance(item, QGraphicsTextItem):
+                common.update(type="text", text=item.toPlainText(),
+                              color=color_hex(item.defaultTextColor()), font=item.font().toString())
             elif isinstance(item, QGraphicsPixmapItem):
                 ba = QByteArray(); buffer = QBuffer(ba); buffer.open(QIODevice.OpenModeFlag.WriteOnly)
                 item.pixmap().save(buffer, "PNG")
@@ -385,11 +385,11 @@ class LogoПравкаor(QMainWindow):
                 r = item.rect()
                 common.update(type="rect", w=r.width(), h=r.height(),
                               pen=pen_data(item.pen()), brush=brush_data(item.brush()))
-            elif isinstance(item, QGraphicsЭллипсItem):
+            elif isinstance(item, QGraphicsEllipseItem):
                 r = item.rect()
                 common.update(type="ellipse", w=r.width(), h=r.height(),
                               pen=pen_data(item.pen()), brush=brush_data(item.brush()))
-            elif isinstance(item, QGraphicsЛинияItem):
+            elif isinstance(item, QGraphicsLineItem):
                 line = item.line()
                 common.update(type="line", x1=line.x1(), y1=line.y1(),
                               x2=line.x2(), y2=line.y2(), pen=pen_data(item.pen()))
@@ -406,8 +406,8 @@ class LogoПравкаor(QMainWindow):
         for d in data:
             kind = d["type"]
             if kind == "text":
-                item = self.scene.addТекст(d["text"])
-                item.setDefaultТекстColor(QColor(d["color"]))
+                item = self.scene.addText(d["text"])
+                item.setDefaultTextColor(QColor(d["color"]))
                 font = QFont()
                 if not font.fromString(d["font"]):
                     font = QFont("Arial", 12)
@@ -418,17 +418,17 @@ class LogoПравкаor(QMainWindow):
             elif kind in ("rect", "ellipse"):
                 rect = QRectF(0, 0, float(d["w"]), float(d["h"]))
                 item = (self.scene.addRect(rect) if kind == "rect"
-                        else self.scene.addЭллипс(rect))
+                        else self.scene.addEllipse(rect))
                 item.setPen(make_pen(d["pen"])); item.setBrush(make_brush(d["brush"]))
             elif kind == "line":
-                item = self.scene.addЛиния(d["x1"], d["y1"], d["x2"], d["y2"])
+                item = self.scene.addLine(d["x1"], d["y1"], d["x2"], d["y2"])
                 item.setPen(make_pen(d["pen"]))
             else:
                 continue
             item.setPos(float(d["x"]), float(d["y"]))
             item.setRotation(float(d.get("rotation", 0)))
-            item.setМасштаб(float(d.get("sx", 1)))
-            item.setНепрозрачность(float(d.get("opacity", 1)))
+            item.setScale(float(d.get("sx", 1)))
+            item.setOpacity(float(d.get("opacity", 1)))
             item.setZValue(float(d["z"]))
             item.setVisible(bool(d.get("visible", True)))
             self._make_editable(item, d.get("name", kind.title()))
@@ -456,14 +456,14 @@ class LogoПравкаor(QMainWindow):
         self._push_snapshot(before, label)
 
     def add_text(self):
-        value, ok = QInputDialog.getТекст(self, "Добавить текст", "Текст:")
+        value, ok = QInputDialog.getText(self, "Добавить текст", "Текст:")
         if not ok or not value: return
-        item = self.scene.addТекст(value)
-        item.setDefaultТекстColor(WHITE); item.setFont(QFont("Arial", 12, QFont.Weight.Bold))
+        item = self.scene.addText(value)
+        item.setDefaultTextColor(WHITE); item.setFont(QFont("Arial", 12, QFont.Weight.Bold))
         item.setPos(10, 10); self._add(item, "Текст", "Добавить текст")
 
     def add_image(self):
-        path, _ = QФайлDialog.getOpenФайлName(self, "Импорт изображения", "",
+        path, _ = QFileDialog.getOpenFileName(self, "Импорт изображения", "",
             "Images (*.png *.jpg *.jpeg *.bmp *.webp *.gif)")
         if not path: return
         pix = QPixmap(path)
@@ -471,7 +471,7 @@ class LogoПравкаor(QMainWindow):
             QMessageBox.warning(self, "Ошибка импорта", "Формат изображения не поддерживается или файл повреждён."); return
         item = self.scene.addPixmap(pix)
         if pix.width() > W or pix.height() > H:
-            item.setМасштаб(min(W / pix.width(), H / pix.height()))
+            item.setScale(min(W / pix.width(), H / pix.height()))
         item.setPos(0, 0); self._add(item, Path(path).name, "Импорт изображения")
 
     def add_rectangle(self):
@@ -479,11 +479,11 @@ class LogoПравкаor(QMainWindow):
         item.setPos(10, 10); self._add(item, "Прямоугольник", "Add rectangle")
 
     def add_ellipse(self):
-        item = self.scene.addЭллипс(QRectF(0, 0, 48, 32), QPen(WHITE, 1), QBrush(Qt.BrushStyle.NoBrush))
+        item = self.scene.addEllipse(QRectF(0, 0, 48, 32), QPen(WHITE, 1), QBrush(Qt.BrushStyle.NoBrush))
         item.setPos(10, 10); self._add(item, "Эллипс", "Add ellipse")
 
     def add_line(self):
-        item = self.scene.addЛиния(0, 0, 80, 0, QPen(WHITE, 1))
+        item = self.scene.addLine(0, 0, 80, 0, QPen(WHITE, 1))
         item.setPos(10, 10); self._add(item, "Линия", "Add line")
 
     def duplicate(self):
@@ -496,7 +496,7 @@ class LogoПравкаor(QMainWindow):
         clone_data = dict(clone_data); clone_data["x"] += 5; clone_data["y"] += 5
         clone_data["name"] = str(clone_data["name"]) + " copy"
         self.restore_snapshot(before + [clone_data])
-        self._push_snapshot(before, "Дублировать object")
+        self._push_snapshot(before, "Duplicate object")
 
     def refresh_layers(self):
         self.layers.blockSignals(True); self.layers.clear()
@@ -527,9 +527,9 @@ class LogoПравкаor(QMainWindow):
         item = self._selected()
         self._set_properties_enabled(item is not None)
         if item is None: return
-        is_text = isinstance(item, QGraphicsТекстItem)
-        is_shape = isinstance(item, (QGraphicsRectItem, QGraphicsЭллипсItem))
-        is_line = isinstance(item, QGraphicsЛинияItem)
+        is_text = isinstance(item, QGraphicsTextItem)
+        is_shape = isinstance(item, (QGraphicsRectItem, QGraphicsEllipseItem))
+        is_line = isinstance(item, QGraphicsLineItem)
         self.fill_button.setEnabled(is_shape)
         self.stroke_button.setEnabled(is_shape or is_line)
         self.text_color_button.setEnabled(is_text)
@@ -546,9 +546,9 @@ class LogoПравкаor(QMainWindow):
         rect = item.boundingRect()
         self.width_spin.setValue(max(.1, rect.width() * item.scale()))
         self.height_spin.setValue(max(.1, rect.height() * item.scale()))
-        if isinstance(item, (QGraphicsRectItem, QGraphicsЭллипсItem)):
+        if isinstance(item, (QGraphicsRectItem, QGraphicsEllipseItem)):
             self.stroke_width.setValue(item.pen().widthF())
-        elif isinstance(item, QGraphicsЛинияItem):
+        elif isinstance(item, QGraphicsLineItem):
             self.stroke_width.setValue(item.pen().widthF())
         else: self.stroke_width.setValue(1)
         for w in widgets: w.blockSignals(False)
@@ -560,20 +560,20 @@ class LogoПравкаor(QMainWindow):
 
     def _apply_transform(self, item):
         item.setPos(self.x_spin.value(), self.y_spin.value())
-        item.setМасштаб(self.scale_spin.value()); item.setRotation(self.rotation_spin.value())
-        item.setНепрозрачность(self.opacity_spin.value())
-        if isinstance(item, (QGraphicsRectItem, QGraphicsЭллипсItem)):
+        item.setScale(self.scale_spin.value()); item.setRotation(self.rotation_spin.value())
+        item.setOpacity(self.opacity_spin.value())
+        if isinstance(item, (QGraphicsRectItem, QGraphicsEllipseItem)):
             r = item.rect()
             item.setRect(r.x(), r.y(), self.width_spin.value()/max(item.scale(), .001),
                          self.height_spin.value()/max(item.scale(), .001))
-            p = item.pen(); p.setШиринаF(self.stroke_width.value()); item.setPen(p)
+            p = item.pen(); p.setWidthF(self.stroke_width.value()); item.setPen(p)
 
     def apply_properties(self):
         item = self._selected()
         if item is None or self._restoring: return
         before = self.snapshot()
         self._apply_transform(item)
-        self._push_snapshot(before, "Правка properties")
+        self._push_snapshot(before, "Изменить свойства")
         self.selection_changed()
 
     def _color_action(self, title, initial, setter):
@@ -586,39 +586,39 @@ class LogoПравкаor(QMainWindow):
 
     def choose_fill(self):
         item = self._selected()
-        if isinstance(item, (QGraphicsRectItem, QGraphicsЭллипсItem)):
+        if isinstance(item, (QGraphicsRectItem, QGraphicsEllipseItem)):
             self._color_action("Цвет заливки", item.brush().color(),
                                lambda obj, c: obj.setBrush(QBrush(c)))
 
     def choose_stroke(self):
         item = self._selected()
-        if isinstance(item, (QGraphicsRectItem, QGraphicsЭллипсItem, QGraphicsЛинияItem)):
+        if isinstance(item, (QGraphicsRectItem, QGraphicsEllipseItem, QGraphicsLineItem)):
             def set_color(obj, c):
                 p = obj.pen(); p.setColor(c); obj.setPen(p)
             self._color_action("Цвет контура", item.pen().color(), set_color)
 
     def choose_text_color(self):
         item = self._selected()
-        if isinstance(item, QGraphicsТекстItem):
-            self._color_action("Текст color", item.defaultТекстColor(),
-                               lambda obj, c: obj.setDefaultТекстColor(c))
+        if isinstance(item, QGraphicsTextItem):
+            self._color_action("Цвет текста", item.defaultTextColor(),
+                               lambda obj, c: obj.setDefaultTextColor(c))
 
     def choose_font(self):
         item = self._selected()
-        if not isinstance(item, QGraphicsТекстItem): return
-        font, ok = QFontDialog.getFont(item.font(), self, "Текст font")
+        if not isinstance(item, QGraphicsTextItem): return
+        font, ok = QFontDialog.getFont(item.font(), self, "Text font")
         if ok:
             before = self.snapshot(); item.setFont(font)
             self._push_snapshot(before, "Изменить шрифт")
 
     def edit_text(self):
         item = self._selected()
-        if not isinstance(item, QGraphicsТекстItem): return
-        value, ok = QInputDialog.getMultiЛинияТекст(self, "Правка text", "Текст:", item.toPlainТекст())
+        if not isinstance(item, QGraphicsTextItem): return
+        value, ok = QInputDialog.getMultiLineText(self, "Изменить текст", "Текст:", item.toPlainText())
         if ok:
             before = self.snapshot()
-            item.setPlainТекст(value)
-            self._push_snapshot(before, "Правка text")
+            item.setPlainText(value)
+            self._push_snapshot(before, "Изменить текст")
             self.selection_changed()
 
     def _change_z(self, delta):
@@ -637,10 +637,10 @@ class LogoПравкаor(QMainWindow):
     def rename_layer(self):
         item = self._selected()
         if item is None: return
-        name, ok = QInputDialog.getТекст(self, "Переименовать layer", "Название:", text=str(item.data(0)))
+        name, ok = QInputDialog.getText(self, "Переименовать слой", "Название:", text=str(item.data(0)))
         if ok and name.strip():
             before = self.snapshot(); item.setData(0, name.strip())
-            self.refresh_layers(); self._push_snapshot(before, "Переименовать layer")
+            self.refresh_layers(); self._push_snapshot(before, "Переименовать слой")
 
     def toggle_lock(self):
         item = self._selected()
@@ -655,7 +655,7 @@ class LogoПравкаor(QMainWindow):
         item = self._selected()
         if item is None: return
         before = self.snapshot(); self.scene.removeItem(item)
-        self.refresh_layers(); self._push_snapshot(before, "Удалить layer")
+        self.refresh_layers(); self._push_snapshot(before, "Удалить слой")
 
     def fit_canvas(self):
         self.view.resetTransform()
@@ -665,7 +665,7 @@ class LogoПравкаor(QMainWindow):
         image = QImage(W, H, QImage.Format.Format_RGB32); image.fill(GREEN)
         painter = QPainter(image)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        painter.setRenderHint(QPainter.RenderHint.ТекстAntialiasing, False)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, False)
         self.scene.render(painter, QRectF(0, 0, W, H), QRectF(0, 0, W, H))
         painter.end()
         return image
@@ -673,7 +673,7 @@ class LogoПравкаor(QMainWindow):
     def export_bmp(self):
         dialog = ExportDialog(self, self.export_image())
         if dialog.exec() != QDialog.DialogCode.Accepted: return
-        path, _ = QФайлDialog.getSaveФайлName(self, "Сохранить BMP для Betaflight", "bootlogo.bmp", "Растровое изображение (*.bmp)")
+        path, _ = QFileDialog.getSaveFileName(self, "Сохранить BMP для Betaflight", "bootlogo.bmp", "Растровое изображение (*.bmp)")
         if not path: return
         if not path.lower().endswith(".bmp"): path += ".bmp"
         image = dialog.converted()
@@ -683,10 +683,10 @@ class LogoПравкаor(QMainWindow):
         if check.size != (W, H) or not colors.issubset(ALLOWED):
             QMessageBox.critical(self, "Ошибка экспорта", "Проверка BMP не пройдена."); return
         QMessageBox.information(self, "Экспорт завершён",
-            f"Файл сохранён и проверен:\n{path}\n288 × 72 px · {len(colors)} colors\nЗелёный цвет прозрачный.")
+            f"Saved and validated:\n{path}\n288 × 72 px · {len(colors)} colors\nGreen is transparent.")
 
     def save_project(self):
-        path, _ = QФайлDialog.getSaveФайлName(self, "Сохранить проект", "logo.bflogo.json",
+        path, _ = QFileDialog.getSaveFileName(self, "Сохранить проект", "logo.bflogo.json",
                                                "Проект BF Logo (*.bflogo.json)")
         if not path: return
         if not path.lower().endswith(".bflogo.json"): path += ".bflogo.json"
@@ -696,7 +696,7 @@ class LogoПравкаor(QMainWindow):
         except OSError as exc: QMessageBox.critical(self, "Ошибка сохранения", str(exc))
 
     def open_project(self):
-        path, _ = QФайлDialog.getOpenФайлName(self, "Открыть проект", "", "Проект BF Logo (*.bflogo.json *.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "Открыть проект", "", "Проект BF Logo (*.bflogo.json *.json)")
         if not path: return
         try:
             payload = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -710,10 +710,10 @@ class LogoПравкаor(QMainWindow):
         except Exception as exc: QMessageBox.critical(self, "Ошибка открытия", str(exc))
 
     def new_document(self):
-        if QMessageBox.question(self, "Создать project", "Очистить текущий холст?",
+        if QMessageBox.question(self, "Новый проект", "Очистить текущий холст?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
-        before = self.snapshot(); self.scene.clear(); self._push_snapshot(before, "Создать document")
+        before = self.snapshot(); self.scene.clear(); self._push_snapshot(before, "New document")
         self.refresh_layers()
 
     def closeEvent(self, event):
@@ -723,7 +723,7 @@ class LogoПравкаor(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Создатель загрузочного логотипа BF")
-    window = LogoПравкаor(); window.show()
+    window = LogoEditor(); window.show()
     sys.exit(app.exec())
 
 
