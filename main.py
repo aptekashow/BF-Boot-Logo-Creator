@@ -503,6 +503,17 @@ class LogoEditor(QMainWindow):
         item = self._selected()
         self._set_properties_enabled(item is not None)
         if item is None: return
+        is_text = isinstance(item, QGraphicsTextItem)
+        is_shape = isinstance(item, (QGraphicsRectItem, QGraphicsEllipseItem))
+        is_line = isinstance(item, QGraphicsLineItem)
+        self.fill_button.setEnabled(is_shape)
+        self.stroke_button.setEnabled(is_shape or is_line)
+        self.text_color_button.setEnabled(is_text)
+        self.font_button.setEnabled(is_text)
+        self.edit_text_button.setEnabled(is_text)
+        self.width_spin.setEnabled(is_shape)
+        self.height_spin.setEnabled(is_shape)
+        self.stroke_width.setEnabled(is_shape or is_line)
         widgets = self._property_widgets
         for w in widgets: w.blockSignals(True)
         self.x_spin.setValue(round(item.x())); self.y_spin.setValue(round(item.y()))
