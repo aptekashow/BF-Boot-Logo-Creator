@@ -91,6 +91,7 @@ class LogoEditor(QMainWindow):
         layout = QVBoxLayout(panel)
         self.layers = QListWidget()
         self.layers.currentRowChanged.connect(self.select_layer)
+        self.layers.itemChanged.connect(self.layer_visibility_changed)
         layout.addWidget(self.layers)
         buttons = QHBoxLayout()
         for label, callback in [
@@ -334,6 +335,11 @@ class LogoEditor(QMainWindow):
                 self.layers.setCurrentItem(entry)
         self.layers.blockSignals(False)
 
+    def layer_visibility_changed(self, entry):
+        item = entry.data(Qt.ItemDataRole.UserRole)
+        if item is not None:
+            item.setVisible(entry.checkState() == Qt.CheckState.Checked)
+
     def select_layer(self, row):
         self.scene.clearSelection()
         if row < 0:
@@ -391,19 +397,19 @@ class LogoEditor(QMainWindow):
         if not path:
             return
         qimg = self.export_image().convertToFormat(QImage.Format.Format_RGB32)
-        ptr = qimg.bits()
-        raw = bytes(ptr)
-        # QImage RGB32 is native-endian BGRA on little-endian Windows.
-        pil = Image.frombytes("RGBA", (W, H), raw, "raw", "BGRA")
         out = Image.new("RGB", (W, H))
         pixels = []
-        invalid = 0
-        for r, g, b, a in pil.getdata():
-            # Map rendered colours to the nearest legal Betaflight palette entry.
-            choices = [(r*r + g*g + b*b, (0, 0, 0)),
-                       ((255-r)**2 + (255-g)**2 + (255-b)**2, (255, 255, 255)),
-                       (r*r + (255-g)**2 + b*b, (0, 255, 0))]
-            pixels.append(min(choices, key=lambda x: x[0])[1])
+        # Read pixels through Qt instead of relying on platform-specific byte order.
+        for y in range(H):
+            for x in range(W):
+                color = qimg.pixelColor(x, y)
+                r, g, b = color.red(), color.green(), color.blue()
+                choices = [
+                    (r*r + g*g + b*b, (0, 0, 0)),
+                    ((255-r)**2 + (255-g)**2 + (255-b)**2, (255, 255, 255)),
+                    (r*r + (255-g)**2 + b*b, (0, 255, 0)),
+                ]
+                pixels.append(min(choices, key=lambda choice: choice[0])[1])
         out.putdata(pixels)
         out.save(path, format="BMP")
         check = Image.open(path).convert("RGB")
