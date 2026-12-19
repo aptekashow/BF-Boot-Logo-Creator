@@ -13,13 +13,21 @@ class EditorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+        # Reuse one native Qt window for the whole suite. Repeated construction
+        # and destruction of QGraphicsScene windows is unstable on Windows CI.
+        cls.window = LogoEditor()
+        cls.initial_state = cls.window.snapshot()
 
     def setUp(self):
-        self.window = LogoEditor()
+        self.window = self.__class__.window
+        self.window.restore_snapshot(self.__class__.initial_state)
+        self.window.undo_stack.clear()
+        self.window.scene.clearSelection()
+        top = max(self.window.scene.items(), key=lambda obj: obj.zValue())
+        top.setSelected(True)
+        self.window.refresh_layers()
 
     def tearDown(self):
-        # Keep the shared QApplication alive between test cases; closing the last
-        # top-level Qt window can trigger platform-specific quit/teardown behavior.
         self.window.hide()
 
     def test_canvas_and_initial_layer(self):
