@@ -273,8 +273,10 @@ class LogoEditor(QMainWindow):
         self.stroke_button = QPushButton("Stroke color")
         self.text_color_button = QPushButton("Text color")
         self.font_button = QPushButton("Font…")
+        self.edit_text_button = QPushButton("Edit text…")
         for b, fn in [(self.fill_button, self.choose_fill), (self.stroke_button, self.choose_stroke),
-                      (self.text_color_button, self.choose_text_color), (self.font_button, self.choose_font)]:
+                      (self.text_color_button, self.choose_text_color), (self.font_button, self.choose_font),
+                      (self.edit_text_button, self.edit_text)]:
             b.clicked.connect(fn); root.addWidget(b)
         self.stroke_width = self._double_spin(0, 50, 0.5, 1)
         sf = QFormLayout(); sf.addRow("Stroke width", self.stroke_width); root.addLayout(sf)
@@ -519,7 +521,7 @@ class LogoEditor(QMainWindow):
     def _set_properties_enabled(self, enabled):
         for w in self._property_widgets: w.setEnabled(enabled)
         for w in [self.fill_button, self.stroke_button, self.text_color_button,
-                  self.font_button, self.apply_button]: w.setEnabled(enabled)
+                  self.font_button, self.edit_text_button, self.apply_button]: w.setEnabled(enabled)
 
     def _apply_transform(self, item):
         item.setPos(self.x_spin.value(), self.y_spin.value())
@@ -573,6 +575,16 @@ class LogoEditor(QMainWindow):
         if ok:
             before = self.snapshot(); item.setFont(font)
             self._push_snapshot(before, "Change font")
+
+    def edit_text(self):
+        item = self._selected()
+        if not isinstance(item, QGraphicsTextItem): return
+        value, ok = QInputDialog.getMultiLineText(self, "Edit text", "Text:", item.toPlainText())
+        if ok:
+            before = self.snapshot()
+            item.setPlainText(value)
+            self._push_snapshot(before, "Edit text")
+            self.selection_changed()
 
     def _change_z(self, delta):
         item = self._selected()
