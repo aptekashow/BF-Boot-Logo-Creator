@@ -256,6 +256,7 @@ class LogoEditor(QMainWindow):
             item.setZValue(d["z"])
             item.setVisible(d.get("visible", True))
             self._make_editable(item, t.title())
+            item.setZValue(d["z"])
         self._restoring = False
         self.refresh_layers()
 
