@@ -42,9 +42,9 @@ def pen_data(pen: QPen) -> dict:
 
 def make_pen(data: dict) -> QPen:
     p = QPen(QColor(data.get("color", "#ffffffff")), float(data.get("width", 1)))
-    p.setStyle(Qt.PenStyle(data.get("style", int(Qt.PenStyle.SolidLine))))
-    p.setCapStyle(Qt.PenCapStyle(data.get("cap", int(Qt.PenCapStyle.SquareCap))))
-    p.setJoinStyle(Qt.PenJoinStyle(data.get("join", int(Qt.PenJoinStyle.BevelJoin))))
+    p.setStyle(Qt.PenStyle(data.get("style", Qt.PenStyle.SolidLine.value)))
+    p.setCapStyle(Qt.PenCapStyle(data.get("cap", Qt.PenCapStyle.SquareCap.value)))
+    p.setJoinStyle(Qt.PenJoinStyle(data.get("join", Qt.PenJoinStyle.BevelJoin.value)))
     return p
 
 
@@ -54,7 +54,7 @@ def brush_data(brush: QBrush) -> dict:
 
 def make_brush(data: dict) -> QBrush:
     return QBrush(QColor(data.get("color", "#00000000")),
-                  Qt.BrushStyle(data.get("style", int(Qt.BrushStyle.SolidPattern))))
+                  Qt.BrushStyle(data.get("style", Qt.BrushStyle.SolidPattern.value)))
 
 
 class LogoScene(QGraphicsScene):
