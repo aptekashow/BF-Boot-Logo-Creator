@@ -148,9 +148,26 @@ class ExportDialog(QDialog):
                       src.pixelColor(x, y).blue()) for y in range(H) for x in range(W)])
         mode = self.mode.currentData()
         if mode == "dither":
-            return rgb.quantize(colors=3, method=Image.Quantize.MEDIANCUT,
-                                dither=Image.Dither.FLOYDSTEINBERG).convert("RGB").convert(
-                                    "P", palette=Image.Palette.ADAPTIVE, colors=3).convert("RGB")
+            # Error diffusion against the fixed Betaflight palette (never invent colors).
+            pixels = [list(pixel) for pixel in rgb.getdata()]
+            palette = ((0, 0, 0), (255, 255, 255), (0, 255, 0))
+            result = []
+            for y in range(H):
+                for x in range(W):
+                    i = y * W + x
+                    old_pixel = pixels[i]
+                    chosen = min(palette, key=lambda c: sum((old_pixel[k] - c[k]) ** 2 for k in range(3)))
+                    result.append(chosen)
+                    error = [old_pixel[k] - chosen[k] for k in range(3)]
+                    for dx, dy, weight in ((1, 0, 7/16), (-1, 1, 3/16), (0, 1, 5/16), (1, 1, 1/16)):
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < W and ny < H:
+                            j = ny * W + nx
+                            for k in range(3):
+                                pixels[j][k] = max(0, min(255, pixels[j][k] + error[k] * weight))
+            result_image = Image.new("RGB", (W, H))
+            result_image.putdata(result)
+            return result_image
         if mode == "threshold":
             out = []
             t = self.threshold.value()
