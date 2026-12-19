@@ -18,6 +18,14 @@ class EditorTests(unittest.TestCase):
         cls.window = LogoEditor()
         cls.initial_state = cls.window.snapshot()
 
+    @classmethod
+    def tearDownClass(cls):
+        window = cls.window
+        window.scene.selectionChanged.disconnect(window.selection_changed)
+        window.close()
+        window.deleteLater()
+        cls.app.processEvents()
+
     def setUp(self):
         self.window = self.__class__.window
         self.window.restore_snapshot(self.__class__.initial_state)
@@ -32,7 +40,10 @@ class EditorTests(unittest.TestCase):
 
     def test_canvas_and_initial_layer(self):
         self.assertEqual((W, H), (288, 72))
-        self.assertEqual(len(self.window.snapshot()), 1)
+        state = self.window.snapshot()
+        self.assertEqual(len(state), 1)
+        self.assertEqual(state[0]["name"], "Text")
+        self.assertEqual(self.window.layers.item(0).text(), "Текст")
 
     def test_snapshot_preserves_name_transform_and_visibility(self):
         item = self.window._selected()
